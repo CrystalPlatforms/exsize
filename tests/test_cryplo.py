@@ -87,6 +87,16 @@ def test_verify_revoked_token_returns_401(client):
 # --- Deposit & Balance (Issue #57) ---
 
 
+def test_cryplo_transfers_has_index_starting_with_exsize_user_id(db):
+    """Weekly-limit queries filter by exsize_user_id + type + created_at, so an
+    index must exist with exsize_user_id as its leading column."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(db.get_bind())
+    indexes = inspector.get_indexes("cryplo_transfers")
+    assert any(idx["column_names"][:1] == ["exsize_user_id"] for idx in indexes), indexes
+
+
 def test_balance_returns_401_without_token(client):
     response = client.get("/api/cryplo/balance")
     assert response.status_code == 401

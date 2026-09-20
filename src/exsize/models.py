@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from exsize.database import Base
@@ -128,6 +128,10 @@ class ApiToken(Base):
 
 class CryploTransfer(Base):
     __tablename__ = "cryplo_transfers"
+    __table_args__ = (
+        # Weekly-limit query: WHERE exsize_user_id = ? AND type = ? AND created_at >= ?
+        Index("ix_cryplo_transfers_user_type_created", "exsize_user_id", "type", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     exsize_user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
