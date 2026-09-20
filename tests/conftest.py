@@ -6,6 +6,13 @@ os.environ.setdefault("CORS_ORIGINS", "https://exsize.pages.dev")
 # via SessionLocal directly, so the app-level engine has to point at the same
 # test database as the fixture engine below. load_dotenv() will not override it.
 os.environ["DATABASE_URL"] = "sqlite:///test.db"
+# Same leak guard, other direction: the developer's local .env reaches the app
+# via load_dotenv(), which only fills MISSING vars. Pinning empties keeps the
+# Google/MCP auth branches in their unconfigured test state no matter what the
+# local .env holds; tests that need them set real values via monkeypatch.
+os.environ["GOOGLE_CLIENT_ID"] = ""
+os.environ["GOOGLE_CLIENT_SECRET"] = ""
+os.environ["MCP_BASE_URL"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

@@ -169,3 +169,31 @@ def test_profile_includes_spent_and_penalty_transactions(client):
     assert "earned" in types
     assert "spent" in types
     assert "penalized" in types
+
+
+# --- Role choice after Google signup ---
+
+
+def test_update_role_before_joining_family(client):
+    token = _register_and_login(client, email="chooser@example.com", role="child")
+    response = client.patch("/api/profile/role", json={"role": "parent"}, headers={
+        "Authorization": f"Bearer {token}",
+    })
+    assert response.status_code == 200
+    assert response.json()["role"] == "parent"
+
+
+def test_update_role_rejects_unknown_role(client):
+    token = _register_and_login(client, email="badrole@example.com")
+    response = client.patch("/api/profile/role", json={"role": "wizard"}, headers={
+        "Authorization": f"Bearer {token}",
+    })
+    assert response.status_code == 400
+
+
+def test_update_role_forbidden_once_in_a_family(client):
+    parent_token, _, _ = _setup_family_with_child(client)
+    response = client.patch("/api/profile/role", json={"role": "child"}, headers={
+        "Authorization": f"Bearer {parent_token}",
+    })
+    assert response.status_code == 400

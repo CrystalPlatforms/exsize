@@ -140,6 +140,11 @@ async def google_callback(
     if not email:
         return _back_with_error("no_email")
 
+    existing = db.query(User).filter(User.email == email.lower()).first()
     user = google_oauth.resolve_google_user(db, email)
     token = create_access_token(user.id)
-    return RedirectResponse(f"{frontend}/#token={token}")
+    fragment = f"#token={token}"
+    if existing is None:
+        # Brand-new Google account: let the SPA ask parent vs child once.
+        fragment += "&choose_role=1"
+    return RedirectResponse(f"{frontend}/{fragment}")

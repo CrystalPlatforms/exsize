@@ -321,3 +321,52 @@ def test_google_callback_hands_app_token_for_existing_account(client, monkeypatc
     location = callback.headers["location"]
     assert location.startswith("https://exsize.pages.dev/#token=")
     assert decode_access_token(location.split("#token=")[1]) == user_id
+
+
+def test_google_callback_flags_new_account_for_role_choice(client, monkeypatch):
+    from exsize.security import decode_access_token
+    from exsize.services import google_oauth
+
+    _enable_google(monkeypatch)
+
+    async def fake_exchange(code):
+        return {"email": "fresh-google@test.pl"}
+
+    monkeypatch.setattr(google_oauth, "exchange_code", fake_exchange)
+
+    authorize = client.get("/api/auth/google/authorize", follow_redirects=False)
+    state = authorize.headers["location"].split("state=")[1].split("&")[0]
+    callback = client.get(
+        "/api/auth/google/callback",
+        params={"code": "the-code", "state": state},
+        follow_redirects=False,
+    )
+    location = callback.headers["location"]
+    assert "choose_role=1" in location
+    token = location.split("#token=")[1].split("&")[0]
+    assert decode_access_token(token) > 0
+
+
+def test_google_callback_existing_account_gets_no_role_choice_flag(client, monkeypatch):
+    from exsize.services import google_oauth
+
+    _enable_google(monkeypatch)
+    client.post("/api/auth/register", json={
+        "email": "already@test.pl", "password": "mypassword", "role": "parent",
+    })
+
+    async def fake_exchange(code):
+        return {"email": "already@test.pl"}
+
+    monkeypatch.setattr(google_oauth, "exchange_code", fake_exchange)
+
+    authorize = client.get("/api/auth/google/authorize", follow_redirects=False)
+    state = authorize.headers["location"].split("state=")[1].split("&")[0]
+    callback = client.get(
+        "/api/auth/google/callback",
+        params={"code": "the-code", "state": state},
+        follow_redirects=False,
+    )
+    location = callback.headers["location"]
+    assert location.startswith("https://exsize.pages.dev/#token=")
+    assert "choose_role" not in location

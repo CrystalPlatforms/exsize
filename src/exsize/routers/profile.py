@@ -136,3 +136,26 @@ def set_nickname(body: NicknameRequest, user: User = Depends(get_current_user), 
     db.commit()
     db.refresh(user)
     return NicknameResponse(nickname=user.nickname, nickname_changes=user.nickname_changes)
+
+
+class RoleRequest(BaseModel):
+    role: str
+
+
+class RoleResponse(BaseModel):
+    id: int
+    role: str
+
+
+@router.patch("/role", response_model=RoleResponse)
+def update_role(body: RoleRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Let a fresh (e.g. Google-created) account pick parent or child once.
+
+    Once the user belongs to a family, roles are managed there — not here."""
+    if body.role not in ("parent", "child"):
+        raise HTTPException(status_code=400, detail="Role must be parent or child")
+    if user.family_id is not None:
+        raise HTTPException(status_code=400, detail="Cannot change role after joining a family")
+    user.role = body.role
+    db.commit()
+    return RoleResponse(id=user.id, role=user.role)

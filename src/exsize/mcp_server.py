@@ -107,7 +107,8 @@ def build_auth():
     """
     if os.environ.get("MCP_AUTH_IN_MEMORY") == "1":
         # The MCP SDK only accepts HTTPS issuer URLs, hence the https default.
-        return InMemoryOAuthProvider(base_url=os.environ.get("MCP_BASE_URL", "https://testserver"))
+        # `or` (not get-default): an env var pinned to "" must count as unset.
+        return InMemoryOAuthProvider(base_url=os.environ.get("MCP_BASE_URL") or "https://testserver")
 
     client_id = os.environ.get("GOOGLE_CLIENT_ID")
     client_secret = os.environ.get("GOOGLE_CLIENT_SECRET")

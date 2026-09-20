@@ -300,6 +300,13 @@ export function setNickname(nickname: string) {
   });
 }
 
+export function setRole(role: "parent" | "child") {
+  return apiFetch<{ id: number; role: string }>("/api/profile/role", {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
 // --- Dashboard ---
 
 export interface DashboardChildStats {
@@ -682,4 +689,8 @@ export interface GoogleStatusResponse {
 
 export function googleLoginStatus() {
   return apiFetch<GoogleStatusResponse>("/api/auth/google/status");
+}
+
+export function redirectToGoogleAuthorize() {
+  window.location.href = `${API_URL}/api/auth/google/authorize`;
 }

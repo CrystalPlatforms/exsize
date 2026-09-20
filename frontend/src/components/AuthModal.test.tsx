@@ -13,6 +13,8 @@ vi.mock("@/api", async (importOriginal) => {
     setToken: vi.fn(),
     getToken: vi.fn(() => null),
     googleLoginStatus: vi.fn(() => Promise.resolve({ enabled: false })),
+    redirectToGoogleAuthorize: vi.fn(),
+    setRole: vi.fn(),
   };
 });
 
@@ -23,6 +25,8 @@ import {
   register as registerMock,
   getMe as getMeMock,
   googleLoginStatus as googleStatusMock,
+  redirectToGoogleAuthorize as redirectMock,
+  setRole as setRoleMock,
 } from "@/api";
 
 function renderApp(route = "/") {
@@ -243,5 +247,111 @@ describe("AuthModal", () => {
       await screen.findByText(/google login is not configured on the server/i),
     ).toBeInTheDocument();
     expect(window.location.href).not.toContain("/api/auth/google/authorize");
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects to Google authorize when the backend reports it enabled", async () => {
+    const user = userEvent.setup();
+    vi.mocked(googleStatusMock).mockResolvedValue({ enabled: true });
+    renderApp();
+    const button = await screen.findByRole("button", { name: /continue with google/i });
+    await user.click(button);
+    await waitFor(() => {
+      expect(redirectMock).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      screen.queryByText(/google login is not configured on the server/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("retries the status check while the server wakes up and redirects when it responds", async () => {
+    const user = userEvent.setup();
+    vi.mocked(googleStatusMock)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValue({ enabled: true });
+    renderApp();
+    const button = await screen.findByRole("button", { name: /continue with google/i });
+    await user.click(button);
+    await waitFor(
+      () => {
+        expect(googleStatusMock).toHaveBeenCalledTimes(3);
+      },
+      { timeout: 10000 },
+    );
+    await waitFor(() => {
+      expect(redirectMock).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText(/not configured/i)).not.toBeInTheDocument();
+  });
+
+  it("explains that the server is unreachable instead of blaming configuration", async () => {
+    const user = userEvent.setup();
+    vi.mocked(googleStatusMock).mockRejectedValue(new Error("network"));
+    renderApp();
+    const button = await screen.findByRole("button", { name: /continue with google/i });
+    await user.click(button);
+    expect(
+      await screen.findByText(/server is not responding/i, {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("asks brand-new Google accounts to pick a role after login", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getMeMock).mockResolvedValue({
+      id: 9,
+      email: "fresh@test.pl",
+      role: "child",
+      language: "en",
+    });
+    renderApp("/#token=fake-token&choose_role=1");
+
+    await screen.findByText(/who are you/i);
+    expect(screen.queryByText(/children complete chores/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^parent$/i }));
+
+    await waitFor(() => {
+      expect(setRoleMock).toHaveBeenCalledWith("parent");
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/who are you/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it("explains the roles through the info button alert", async () => {
+    const user = userEvent.setup();
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    vi.mocked(getMeMock).mockResolvedValue({
+      id: 9,
+      email: "fresh@test.pl",
+      role: "child",
+      language: "en",
+    });
+    renderApp("/#token=fake-token&choose_role=1");
+
+    await screen.findByText(/who are you/i);
+    await user.click(screen.getByRole("button", { name: /more info/i }));
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      expect.stringContaining("Parents manage the family, chores and rewards"),
+    );
+    alertSpy.mockRestore();
+  });
+
+  it("does not ask role choice when the Google account already exists", async () => {
+    vi.mocked(getMeMock).mockResolvedValue({
+      id: 9,
+      email: "fresh@test.pl",
+      role: "parent",
+      language: "en",
+    });
+    renderApp("/#token=fake-token");
+
+    await waitFor(() => {
+      expect(getMeMock).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/who are you/i)).not.toBeInTheDocument();
+    expect(setRoleMock).not.toHaveBeenCalled();
   });
 });
