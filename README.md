@@ -102,4 +102,4 @@ Environment variables on Render:
 
 ## License
 
-Proprietary — Crystal Games Studio
+Crystal Games Studio — GPL-3.0-or-later; see [LICENSE](./LICENSE).
